@@ -1,0 +1,8 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="mcClip"><circle cx="38" cy="50" r="28"/></clipPath>
+  </defs>
+  <circle cx="38" cy="50" r="28" fill="#EB001B"/>
+  <circle cx="62" cy="50" r="28" fill="#F79E1B"/>
+  <circle cx="62" cy="50" r="28" fill="#FF5F00" clip-path="url(#mcClip)"/>
+</svg>

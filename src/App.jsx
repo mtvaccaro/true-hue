@@ -1,0 +1,513 @@
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import ColorPicker from "./components/ColorPicker.jsx";
+import ScoreDial from "./components/ScoreDial.jsx";
+import { LOGOS } from "./logos.jsx";
+import { getDailySet, dailyNumber } from "./daily.js";
+import { hsvToHex, deltaE, scoreFromDeltaE, verdict } from "./color.js";
+
+const STAGE_BG = "#0f1117"; // used to "cut" holes out of filled regions
+const GREY = "#8b8f9a";        // an unset region, on the white plate
+const GREY_ACTIVE = "#4b5563"; // the region you're currently setting (darker)
+const DEFAULT_HSV = [210, 0.5, 0.85];
+const CARD_SPRING = { type: "spring", stiffness: 260, damping: 24 };
+
+// streak multiplier: each consecutive round scoring >=80 adds 0.25x (cap 2.5x)
+const mult = (streak) => Math.min(2.5, 1 + 0.25 * streak);
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+export default function App() {
+  // today's fixed 5 — same for everyone, ramped easy -> hard
+  const daily = useMemo(() => getDailySet(LOGOS, 5), []);
+  const puzzleNo = useMemo(() => dailyNumber(), []);
+
+  const [round, setRound] = useState(0);
+  const [phase, setPhase] = useState("guess"); // guess | reveal | summary
+  const [guesses, setGuesses] = useState(() =>
+    daily[0].colors.map(() => DEFAULT_HSV)
+  );
+  const [activeSlot, setActiveSlot] = useState(0);
+  const [locked, setLocked] = useState(false);
+  const [results, setResults] = useState([]);
+  const [streak, setStreak] = useState(0);
+  const [showStory, setShowStory] = useState(false);
+  // per-slot "has the player chosen this color yet". Drives the fill-in
+  // feedback and prevents locking a multi-color logo before every slot is set.
+  const [setSlots, setSetSlots] = useState(() => daily[0].colors.map(() => false));
+
+  const logo = daily[round];
+  const multi = logo.colors.length > 1;
+  const touched = setSlots.some(Boolean);
+  const allSet = setSlots.every(Boolean);
+  const setCount = setSlots.filter(Boolean).length;
+  // unset slots stay grey so the logo fills in one color at a time
+  const displayColors = guesses.map((hsv, i) =>
+    setSlots[i]
+      ? hsvToHex(...hsv)
+      : i === activeSlot
+      ? GREY_ACTIVE // highlight the region you're about to paint
+      : GREY
+  );
+  const guessColors = guesses.map((hsv) => hsvToHex(...hsv));
+  const total = results.reduce((a, r) => a + r.points, 0);
+
+  function setActiveHsv(hsv) {
+    setSetSlots((s) => s.map((v, i) => (i === activeSlot ? true : v)));
+    setGuesses((g) => g.map((v, i) => (i === activeSlot ? hsv : v)));
+  }
+
+  function lockIn() {
+    setLocked(true);
+    const perSlot = logo.colors.map((actual, i) => {
+      const guess = hsvToHex(...guesses[i]);
+      const dE = deltaE(guess, actual);
+      return { guess, actual, dE, score: scoreFromDeltaE(dE) };
+    });
+    const base = Math.round(mean(perSlot.map((s) => s.score)));
+    const avgDE = mean(perSlot.map((s) => s.dE));
+    const m = mult(streak);
+    const points = Math.round(base * m);
+    // pick the verdict line ONCE here so it doesn't re-roll on every re-render
+    const verdictText = verdict(avgDE);
+    setResults((r) => [...r, { logo, perSlot, base, avgDE, m, points, verdictText }]);
+    setStreak((s) => (base >= 80 ? s + 1 : 0));
+    setTimeout(() => setPhase("reveal"), 720);
+  }
+
+  function next() {
+    setShowStory(false);
+    if (round + 1 >= daily.length) {
+      setPhase("summary");
+      return;
+    }
+    const nextRound = round + 1;
+    setRound(nextRound);
+    setGuesses(daily[nextRound].colors.map(() => DEFAULT_HSV));
+    setSetSlots(daily[nextRound].colors.map(() => false));
+    setActiveSlot(0);
+    setLocked(false);
+    setPhase("guess");
+  }
+
+  function restart() {
+    setRound(0);
+    setPhase("guess");
+    setGuesses(daily[0].colors.map(() => DEFAULT_HSV));
+    setSetSlots(daily[0].colors.map(() => false));
+    setActiveSlot(0);
+    setLocked(false);
+    setResults([]);
+    setStreak(0);
+    setShowStory(false);
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-dot" />
+          Hue&nbsp;Knew
+          <span className="daily-no">No. {puzzleNo}</span>
+        </div>
+        {phase !== "summary" && (
+          <div className="meta">
+            <span className="pips">
+              {daily.map((_, i) => (
+                <span
+                  key={i}
+                  className="pip"
+                  data-state={
+                    i < results.length ? "done" : i === round ? "active" : "todo"
+                  }
+                />
+              ))}
+            </span>
+            {streak > 0 && <span className="streak">🔥 {streak}×</span>}
+            <span className="total">{total} pts</span>
+          </div>
+        )}
+      </header>
+
+      <main className="stage">
+        <AnimatePresence mode="wait">
+          {phase !== "summary" ? (
+            <motion.div
+              key={logo.id}
+              className="round"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className="prompt">
+                {phase === "guess" ? (
+                  <>
+                    {multi ? (
+                      <>Match all <b>{logo.colors.length}</b> of <b>{logo.name}</b>'s colors</>
+                    ) : (
+                      <>What's <b>{logo.name}</b>'s exact color?</>
+                    )}
+                  </>
+                ) : (
+                  <span style={{ color: revealTint(results.at(-1)) }}>
+                    {results.at(-1).verdictText}
+                  </span>
+                )}
+              </div>
+
+              <LogoStage
+                logo={logo}
+                guessColors={displayColors}
+                locked={locked}
+                phase={phase}
+              />
+
+              {phase === "guess" && (
+                <>
+                  {multi && (
+                    <SlotChips
+                      guessColors={guessColors}
+                      setSlots={setSlots}
+                      activeSlot={activeSlot}
+                      onSelect={setActiveSlot}
+                    />
+                  )}
+                  <ColorPicker
+                    hsv={guesses[activeSlot]}
+                    onChange={setActiveHsv}
+                    disabled={locked}
+                  />
+                  <motion.button
+                    className="btn primary"
+                    style={{
+                      background: allSet ? guessColors[activeSlot] : undefined,
+                      color: allSet ? readableOn(guessColors[activeSlot]) : undefined,
+                    }}
+                    onClick={lockIn}
+                    disabled={locked || !allSet}
+                    whileTap={{ scale: 0.96 }}
+                  >
+                    {!allSet
+                      ? multi
+                        ? `Pick all ${logo.colors.length} colors · ${setCount}/${logo.colors.length}`
+                        : "Pick a color to lock in"
+                      : multi
+                      ? "Lock in all colors"
+                      : "Lock it in"}
+                  </motion.button>
+                </>
+              )}
+
+              {phase === "reveal" && (
+                <Reveal
+                  result={results.at(-1)}
+                  onNext={next}
+                  isLast={round + 1 >= daily.length}
+                  showStory={showStory}
+                  setShowStory={setShowStory}
+                />
+              )}
+            </motion.div>
+          ) : (
+            <Summary
+              key="summary"
+              results={results}
+              total={total}
+              puzzleNo={puzzleNo}
+              onRestart={restart}
+            />
+          )}
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}
+
+// ---------- multi-color slot selector ----------
+
+function SlotChips({ guessColors, setSlots, activeSlot, onSelect }) {
+  const remaining = setSlots.filter((s) => !s).length;
+  return (
+    <div className="slots-wrap">
+      <div className="slots-hint">
+        {remaining > 0
+          ? `Setting color ${activeSlot + 1} of ${setSlots.length} — tap a chip to switch`
+          : `all ${setSlots.length} colors set`}
+      </div>
+      <div className="slots">
+        {guessColors.map((hex, i) => (
+          <button
+            key={i}
+            className="slot"
+            data-active={i === activeSlot ? "" : undefined}
+            data-set={setSlots[i] ? "" : undefined}
+            onClick={() => onSelect(i)}
+          >
+            <span
+              className="slot-sw"
+              style={setSlots[i] ? { background: hex } : undefined}
+            />
+            <span className="slot-n">{setSlots[i] ? i + 1 : "?"}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- logo stage: one persistent card that fans open on reveal ----------
+
+function LogoStage({ logo, guessColors, locked, phase }) {
+  const { Mark } = logo;
+  const reveal = phase === "reveal";
+
+  // Two stacked cards. The FRONT card is the one you interact with (it wears
+  // your colors live) and never unmounts — so the guess→reveal transition is
+  // continuous, not a swap. The REAL card sits directly behind it, hidden,
+  // and slides out from behind as they fan open on reveal.
+  return (
+    <div className="stack">
+      {/* your card — the one you interact with; hidden UNDER the real card on
+          reveal, and it's the persistent element so there's no swap/jump */}
+      <motion.div
+        className="plate"
+        style={{ zIndex: reveal ? 1 : 2 }}
+        initial={false}
+        animate={
+          reveal
+            ? { x: -62, rotate: -7, scale: 1 }
+            : { x: 0, rotate: 0, scale: locked ? [1, 0.97, 1] : 1 }
+        }
+        transition={CARD_SPRING}
+      >
+        <div className="plate-inner">
+          <Mark colors={guessColors} cut={STAGE_BG} />
+        </div>
+        {reveal && <span className="card-label">Yours</span>}
+      </motion.div>
+
+      {/* real card — hidden directly behind during guessing, then slides out
+          and lands ON TOP as the pair fans open */}
+      <motion.div
+        className="plate"
+        style={{ zIndex: reveal ? 2 : 1 }}
+        initial={false}
+        animate={reveal ? { x: 62, rotate: 7 } : { x: 0, rotate: 0 }}
+        transition={CARD_SPRING}
+      >
+        <div className="plate-inner">
+          <Mark colors={logo.colors} cut={STAGE_BG} />
+        </div>
+        {reveal && <span className="card-label">Real</span>}
+      </motion.div>
+    </div>
+  );
+}
+
+// ---------- reveal ----------
+
+function Reveal({ result, onNext, isLast, showStory, setShowStory }) {
+  const { logo, perSlot, m, points } = result;
+  return (
+    <motion.div
+      className="reveal"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+    >
+      <div className="reveal-top">
+        <ScoreDial score={points} color={logo.colors[0]} />
+        <div className="compare">
+          {perSlot.map((s, i) => (
+            <div className="compare-row" key={i}>
+              <Chip label="You" hex={s.guess} />
+              <span className="vs">→</span>
+              <Chip label="Real" hex={s.actual} />
+              <span className="row-de">ΔE {s.dE.toFixed(1)}</span>
+            </div>
+          ))}
+          {m > 1 && <span className="mult-badge">streak ×{m.toFixed(2)}</span>}
+        </div>
+      </div>
+
+      {logo.story && (
+        <>
+          <button className="btn ghost story-toggle" onClick={() => setShowStory((v) => !v)}>
+            {showStory ? "Hide the story" : "The story ↓"}
+          </button>
+
+          <AnimatePresence>
+            {showStory && (
+              <motion.div
+                className="story"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <StoryBody logo={logo} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </>
+      )}
+
+      <motion.button
+        className="btn primary"
+        style={{ background: logo.colors[0], color: readableOn(logo.colors[0]) }}
+        onClick={onNext}
+        whileTap={{ scale: 0.96 }}
+      >
+        {isLast ? "See results" : "Next logo →"}
+      </motion.button>
+    </motion.div>
+  );
+}
+
+function StoryBody({ logo }) {
+  const s = logo.story;
+  // logos without a written story (most Simple Icons entries) still show a
+  // tidy header with the name and the real color(s).
+  if (!s) {
+    return (
+      <div className="story-body">
+        <div className="story-head">
+          <span className="story-name">{logo.name}</span>
+          <span className="story-meta">{logo.colors.join(" · ")}</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="story-body">
+      <div className="story-head">
+        <span className="story-name">{logo.name}</span>
+        <span className="story-meta">{s.designer} · {s.year}</span>
+      </div>
+      <p>{s.history}</p>
+      {s.colorNote && (
+        <p className="color-note">
+          <span className="note-swatch" style={{ background: logo.colors[0] }} />
+          {s.colorNote}
+        </p>
+      )}
+      {s.source && (
+        <a className="story-source" href={s.source.url} target="_blank" rel="noreferrer">
+          Source: {s.source.label} ↗
+        </a>
+      )}
+    </div>
+  );
+}
+
+// ---------- summary ----------
+
+function Summary({ results, total, puzzleNo, onRestart }) {
+  const [page, setPage] = useState(0);
+  const grid = results.map((r) => bucketEmoji(r.base)).join("");
+  const best = Math.max(...results.map((r) => r.base));
+
+  function share() {
+    const text = `Hue Knew No. ${puzzleNo} — ${total} pts\n${grid}`;
+    navigator.clipboard?.writeText(text);
+  }
+
+  const logo = results[page].logo;
+
+  return (
+    <motion.div
+      className="summary"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+    >
+      <div className="final">
+        <div className="final-total">{total}</div>
+        <div className="final-label">points · No. {puzzleNo}</div>
+        <div className="final-grid">{grid}</div>
+        <div className="final-sub">Best round: {best}/100</div>
+      </div>
+
+      <div className="share-row">
+        <button className="btn primary wide" onClick={share}>
+          Copy result
+        </button>
+        <button className="btn ghost" onClick={onRestart}>
+          Play again
+        </button>
+      </div>
+
+      <div className="deck">
+        <div className="deck-head">The stories behind today's five</div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={logo.id}
+            className="deck-card"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="deck-mark">
+              <logo.Mark colors={logo.colors} cut={STAGE_BG} />
+            </div>
+            <StoryBody logo={logo} />
+          </motion.div>
+        </AnimatePresence>
+        <div className="deck-nav">
+          <button
+            className="btn ghost"
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            disabled={page === 0}
+          >
+            ←
+          </button>
+          <span className="deck-count">
+            {page + 1} / {results.length}
+          </span>
+          <button
+            className="btn ghost"
+            onClick={() => setPage((p) => Math.min(results.length - 1, p + 1))}
+            disabled={page === results.length - 1}
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ---------- helpers ----------
+
+function Chip({ label, hex }) {
+  return (
+    <div className="chip">
+      <span className="chip-sw" style={{ background: hex }} />
+      <span className="chip-txt">
+        <span className="chip-label">{label}</span>
+        <span className="chip-hex">{hex}</span>
+      </span>
+    </div>
+  );
+}
+
+function bucketEmoji(base) {
+  if (base >= 90) return "🟩";
+  if (base >= 70) return "🟨";
+  if (base >= 40) return "🟧";
+  return "🟥";
+}
+
+function revealTint(result) {
+  return result.base >= 70 ? "#7CE7A6" : result.base >= 40 ? "#F5C451" : "#F58585";
+}
+
+function readableOn(hex) {
+  const cc = hex.replace("#", "");
+  const r = parseInt(cc.slice(0, 2), 16);
+  const g = parseInt(cc.slice(2, 4), 16);
+  const b = parseInt(cc.slice(4, 6), 16);
+  const L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return L > 0.6 ? "#101216" : "#ffffff";
+}

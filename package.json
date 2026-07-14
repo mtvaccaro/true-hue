@@ -1,0 +1,25 @@
+{
+  "name": "logo-guesser",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A daily color-guessing game for designers. Guess the brand's exact hex from its greyscale logo.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "gen:logos": "node scripts/generate-logos.mjs",
+    "gen:multi": "node scripts/generate-multicolor.mjs",
+    "gen": "npm run gen:logos && npm run gen:multi"
+  },
+  "dependencies": {
+    "motion": "^11.11.17",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.3",
+    "simple-icons": "^16.26.0",
+    "vite": "^8.1.4"
+  }
+}

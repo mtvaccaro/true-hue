@@ -1,6 +1,6 @@
-# Hue Knew — Logo Color Guesser
+# True Hue — Logo Color Guesser
 
-A daily color-guessing game for designers. You see a brand's logo in greyscale
+A daily puzzle game that tests your knowledge of iconic logos. Players see a brand's logo in greyscale
 and pick its exact color from an HSV picker. Your score is based on how close
 your guess is — measured with **CIEDE2000 (Delta E 2000)**, the perceptual color
 difference model, not naive RGB distance.

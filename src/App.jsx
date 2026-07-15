@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import ColorPicker from "./components/ColorPicker.jsx";
 import ScoreDial from "./components/ScoreDial.jsx";
 import { LOGOS } from "./logos.jsx";
-import { getDailySet, dailyNumber } from "./daily.js";
+import { getDailySet, dailyNumber, dateKey } from "./daily.js";
 import { hsvToHex, deltaE, scoreFromDeltaE, verdict } from "./color.js";
+import { getDayResult, getDayStreak, saveDayResult } from "./storage.js";
 
 const STAGE_BG = "#0f1117"; // used to "cut" holes out of filled regions
 const GREY = "#8b8f9a";        // an unset region, on the white plate
@@ -16,19 +17,44 @@ const CARD_SPRING = { type: "spring", stiffness: 260, damping: 24 };
 const mult = (streak) => Math.min(2.5, 1 + 0.25 * streak);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
-export default function App() {
+// Rebuild the in-memory results array from a saved day. Returns null if any
+// saved logo id is no longer in the pool (pool changed since) — the day then
+// just plays fresh rather than rendering a broken summary.
+function rehydrate(saved) {
+  if (!saved) return null;
+  const byId = new Map(LOGOS.map((l) => [l.id, l]));
+  const results = [];
+  for (const r of saved.rounds) {
+    const logo = byId.get(r.id);
+    if (!logo) return null;
+    results.push({ ...r, logo });
+  }
+  return results;
+}
+
+// `pool` (from the test lab) switches App into practice mode: play exactly
+// these logos, no persistence, no replay lockout. Without it, App is the daily.
+export default function App({ pool = null, onExit = null }) {
+  const practice = !!pool;
   // today's fixed 5 — same for everyone, ramped easy -> hard
-  const daily = useMemo(() => getDailySet(LOGOS, 5), []);
+  const daily = useMemo(() => pool ?? getDailySet(LOGOS, 5), [pool]);
   const puzzleNo = useMemo(() => dailyNumber(), []);
+  const todayKey = useMemo(() => dateKey(), []);
+  // if today was already completed, boot straight into the summary (locked out)
+  const restored = useMemo(
+    () => (practice ? null : rehydrate(getDayResult(todayKey))),
+    [practice, todayKey]
+  );
 
   const [round, setRound] = useState(0);
-  const [phase, setPhase] = useState("guess"); // guess | reveal | summary
+  const [phase, setPhase] = useState(restored ? "summary" : "guess"); // guess | reveal | summary
   const [guesses, setGuesses] = useState(() =>
     daily[0].colors.map(() => DEFAULT_HSV)
   );
   const [activeSlot, setActiveSlot] = useState(0);
   const [locked, setLocked] = useState(false);
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState(() => restored || []);
+  const [dayStreak, setDayStreak] = useState(() => getDayStreak().count);
   const [streak, setStreak] = useState(0);
   const [showStory, setShowStory] = useState(false);
   // per-slot "has the player chosen this color yet". Drives the fill-in
@@ -50,6 +76,18 @@ export default function App() {
   );
   const guessColors = guesses.map((hsv) => hsvToHex(...hsv));
   const total = results.reduce((a, r) => a + r.points, 0);
+
+  // persist the daily as soon as the last round is locked in (not at the
+  // summary screen) so a refresh during the final reveal can't lose the run
+  const complete = results.length === daily.length;
+  useEffect(() => {
+    if (practice || restored || !complete) return;
+    const rounds = results.map(({ logo, ...r }) => ({ ...r, id: logo.id }));
+    const yesterday = dateKey(new Date(Date.now() - 86400000));
+    setDayStreak(
+      saveDayResult(todayKey, yesterday, { puzzleNo, total, rounds })
+    );
+  }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function setActiveHsv(hsv) {
     setSetSlots((s) => s.map((v, i) => (i === activeSlot ? true : v)));
@@ -107,21 +145,27 @@ export default function App() {
         <div className="brand">
           <span className="brand-dot" />
           True&nbsp;Hue
-          <span className="daily-no">No. {puzzleNo}</span>
+          <span className="daily-no">{practice ? "Test Lab" : `No. ${puzzleNo}`}</span>
         </div>
         {phase !== "summary" && (
           <div className="meta">
-            <span className="pips">
-              {daily.map((_, i) => (
-                <span
-                  key={i}
-                  className="pip"
-                  data-state={
-                    i < results.length ? "done" : i === round ? "active" : "todo"
-                  }
-                />
-              ))}
-            </span>
+            {daily.length <= 8 ? (
+              <span className="pips">
+                {daily.map((_, i) => (
+                  <span
+                    key={i}
+                    className="pip"
+                    data-state={
+                      i < results.length ? "done" : i === round ? "active" : "todo"
+                    }
+                  />
+                ))}
+              </span>
+            ) : (
+              <span className="round-count">
+                {round + 1} / {daily.length}
+              </span>
+            )}
             {streak > 0 && <span className="streak">🔥 {streak}×</span>}
             <span className="total">{total} pts</span>
           </div>
@@ -214,7 +258,10 @@ export default function App() {
               results={results}
               total={total}
               puzzleNo={puzzleNo}
-              onRestart={restart}
+              practice={practice}
+              dayStreak={dayStreak}
+              onRestart={practice ? restart : null}
+              onExit={onExit}
             />
           )}
         </AnimatePresence>
@@ -402,7 +449,7 @@ function StoryBody({ logo }) {
 
 // ---------- summary ----------
 
-function Summary({ results, total, puzzleNo, onRestart }) {
+function Summary({ results, total, puzzleNo, practice, dayStreak, onRestart, onExit }) {
   const [page, setPage] = useState(0);
   const grid = results.map((r) => bucketEmoji(r.base)).join("");
   const best = Math.max(...results.map((r) => r.base));
@@ -426,16 +473,30 @@ function Summary({ results, total, puzzleNo, onRestart }) {
         <div className="final-label">points · No. {puzzleNo}</div>
         <div className="final-grid">{grid}</div>
         <div className="final-sub">Best round: {best}/100</div>
+        {!practice && dayStreak > 1 && (
+          <div className="final-sub day-streak">🔥 {dayStreak}-day streak</div>
+        )}
       </div>
 
       <div className="share-row">
         <button className="btn primary wide" onClick={share}>
           Copy result
         </button>
-        <button className="btn ghost" onClick={onRestart}>
-          Play again
-        </button>
+        {onRestart && (
+          <button className="btn ghost" onClick={onRestart}>
+            Play again
+          </button>
+        )}
+        {onExit && (
+          <button className="btn ghost" onClick={onExit}>
+            Back to lab
+          </button>
+        )}
       </div>
+
+      {!practice && (
+        <div className="come-back">New puzzle at midnight — come back tomorrow.</div>
+      )}
 
       <div className="deck">
         <div className="deck-head">The stories behind today's five</div>

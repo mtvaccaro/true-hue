@@ -11,6 +11,7 @@
 import React from "react";
 import { SIMPLE_ICON_LOGOS } from "./logos.data.js";
 import { MULTICOLOR_LOGOS } from "./logos.multi.data.js";
+import { categoryOf, TAGS } from "./logo-categories.js";
 
 const FALLBACK = "#8b8f9a";
 const c = (colors, i) => colors[i] || FALLBACK;
@@ -141,12 +142,22 @@ const STORIES = {
   },
 };
 
+// Path fixes for Simple Icons glyphs that carry a knockout "sliver" hinting at a
+// two-tone original — it reads as a stray inner stroke in a single fill. PayPal's
+// third subpath is that overlap sliver; dropping it leaves a clean two-P monogram.
+const PATH_OVERRIDES = {
+  paypal:
+    "M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686",
+};
+
 const singleLogos = SIMPLE_ICON_LOGOS.map((d) => ({
   id: d.slug,
   name: d.name,
   colors: [d.hex],
-  Mark: pathMark(d.path),
+  Mark: pathMark(PATH_OVERRIDES[d.slug] || d.path),
   story: STORIES[d.slug] || null,
+  category: categoryOf(d.slug),
+  tags: TAGS[d.slug] || [],
 }));
 
 // ---------- multi-color stories ----------
@@ -183,6 +194,12 @@ const multiLogos = MULTICOLOR_LOGOS.map((d) => ({
   colors: d.colors,
   Mark: templateMark(d.template),
   story: MULTI_STORIES[d.id] || null,
+  category: categoryOf(d.id),
+  tags: TAGS[d.id] || [],
 }));
 
 export const LOGOS = [...singleLogos, ...multiLogos];
+
+// All logos in a category (primary or tagged) — for category game variants.
+export const logosInCategory = (category) =>
+  LOGOS.filter((l) => l.category === category || l.tags.includes(category));

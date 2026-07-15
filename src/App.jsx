@@ -106,7 +106,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-dot" />
-          Hue&nbsp;Knew
+          True&nbsp;Hue
           <span className="daily-no">No. {puzzleNo}</span>
         </div>
         {phase !== "summary" && (
@@ -408,7 +408,7 @@ function Summary({ results, total, puzzleNo, onRestart }) {
   const best = Math.max(...results.map((r) => r.base));
 
   function share() {
-    const text = `Hue Knew No. ${puzzleNo} — ${total} pts\n${grid}`;
+    const text = `True Hue No. ${puzzleNo} — ${total} pts\n${grid}`;
     navigator.clipboard?.writeText(text);
   }
 

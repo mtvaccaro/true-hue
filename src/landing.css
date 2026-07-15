@@ -1,0 +1,127 @@
+/* landing.css — the intro screen. Three layers, back to front: a full-bleed
+   wall of dimmed greyscale logo marks drifting in alternating directions, a
+   soft dark scrim so the center stays legible, and the hero column. */
+
+.landing {
+  --cell: clamp(48px, 11vw, 60px); /* square logo cell, shared by layout math */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0f1117;
+}
+
+/* ---------- layer 1: logo carousels (decorative texture, not the focus) ---------- */
+/* The container bleeds exactly half a cell past the top and bottom, and rows are
+   space-between: the first/last rows sit half-off-screen and every visible gap
+   between rows is identical at any viewport size. */
+.carousel {
+  position: absolute;
+  inset: calc(var(--cell) / -2) 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  opacity: 0.34;
+}
+.marquee {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  gap: clamp(32px, 6vw, 48px);
+  /* slow drift; direction alternates per row (set inline) */
+  animation: marquee var(--dur, 90s) linear infinite;
+  animation-direction: var(--dir, normal);
+  will-change: transform;
+}
+@keyframes marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    /* the track holds two copies of the row; -50% loops seamlessly */
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+/* bare marks in fixed square cells — no plate, border, or background */
+.logo-cell {
+  flex: none;
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* ---------- layer 2: scrim, darkest behind the hero column ---------- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 50%,
+    rgba(15, 17, 23, 0.85) 0%,
+    rgba(15, 17, 23, 0.45) 60%,
+    rgba(15, 17, 23, 0.1) 100%
+  );
+}
+
+/* ---------- layer 3: hero column ---------- */
+.landing-hero {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 6vh, 40px);
+  padding: 24px;
+  text-align: center;
+}
+
+.wordmark {
+  width: min(80vw, 420px);
+  height: auto;
+}
+
+.landing-tagline {
+  max-width: 380px;
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(16px, 4.6vw, 19px);
+  line-height: 1.4;
+  color: var(--text, #eef0f6);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+
+/* plain white pill — no spectrum/holo accent */
+.play-btn {
+  min-height: 48px;
+  padding: 14px 44px;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  background: #ffffff;
+  color: #0f1117;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  box-shadow: 0 16px 44px -16px rgba(0, 0, 0, 0.8);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.play-btn:hover {
+  filter: brightness(0.94);
+  transform: scale(1.02);
+}
+.play-btn:active {
+  filter: brightness(0.88);
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    animation: none;
+  }
+}

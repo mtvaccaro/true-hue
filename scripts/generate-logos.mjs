@@ -21,25 +21,44 @@ import { dirname, resolve } from "node:path";
 // real logo is multi-color but Simple Icons only has as a single flat color
 // (Google, eBay, FedEx, Mastercard) — those belong in the hand-drawn
 // multi-color set instead. The luminance filter auto-drops black/white marks.
+// Curated for a broad, consumer-recognizable mix across categories (not just
+// dev tools). Categories are assigned in src/logo-categories.js. The luminance
+// filter auto-drops near-black/white marks. Household names removed from Simple
+// Icons (Nike, Adidas, Coke-... wait Coca-Cola IS here; Amazon, Walmart, BP,
+// Mercedes, luxury fashion, etc.) need real SVGs dropped into svg-sources/.
 const WANT = [
-  // social / media / consumer
-  "spotify", "netflix", "youtube", "whatsapp", "snapchat", "twitch",
-  "facebook", "instagram", "airbnb", "pinterest", "reddit", "discord",
-  "dropbox", "figma", "starbucks", "mcdonalds", "paypal", "visa",
-  "telegram", "soundcloud", "nvidia", "firefox", "tesla", "stripe",
-  "coinbase", "duolingo", "samsung", "playstation", "android",
-  "mailchimp", "zoom", "dribbble", "vimeo", "crunchyroll", "redbull",
-  "ferrari", "bmw", "toyota", "honda", "obsidian", "ubuntu", "lyft",
-  "deezer", "shazam", "imdb", "rottentomatoes", "pandora", "audible",
-  "etsy", "substack", "mastodon", "bluesky", "signal", "line",
-  "wechat", "venmo", "cashapp", "klarna", "robinhood", "binance",
-  "doordash", "ubereats", "instacart", "tripadvisor", "ikea", "target",
-  "reebok", "newbalance", "strava", "fitbit", "hubspot",
-  // developer / product (still colorful + recognizable)
-  "gitlab", "docker", "mongodb", "wordpress", "cloudflare", "digitalocean",
-  "flutter", "kotlin", "swift", "python", "ruby", "react", "vuedotjs",
-  "svelte", "tailwindcss", "npm", "git", "jira", "trello", "asana",
-  "airtable", "todoist", "framer", "blender", "wix", "webflow",
+  // social & messaging
+  "facebook", "instagram", "snapchat", "pinterest", "reddit", "discord",
+  "whatsapp", "telegram", "signal", "wechat", "line",
+  // media & entertainment
+  "spotify", "netflix", "youtube", "twitch", "vimeo", "soundcloud",
+  "deezer", "pandora", "audible", "shazam", "crunchyroll", "imdb",
+  "rottentomatoes", "substack", "duolingo",
+  // finance & fintech
+  "visa", "stripe", "coinbase", "binance", "robinhood", "venmo",
+  "cashapp", "klarna",
+  // food & beverage
+  "mcdonalds", "starbucks", "redbull", "cocacola", "kfc", "tacobell", "monster",
+  // automotive
+  "tesla", "ferrari", "bmw", "toyota", "honda", "audi", "porsche",
+  "lamborghini", "volkswagen", "nissan", "hyundai", "kia", "ford",
+  "chevrolet", "subaru", "volvo", "fiat", "renault",
+  // travel, transportation & delivery
+  "airbnb", "lyft", "doordash", "ubereats", "instacart", "tripadvisor",
+  "emirates", "delta", "americanairlines", "unitedairlines", "britishairways",
+  "qatarairways", "lufthansa", "ryanair", "marriott", "hilton", "expedia",
+  // retail & ecommerce
+  "etsy", "ikea", "target", "shopify", "ebay", "aliexpress", "tesco", "carrefour",
+  // energy & industrial
+  "shell", "generalelectric", "siemens", "schneiderelectric",
+  // fashion & sportswear (mostly black in SI — thin; needs SVG drops)
+  "newbalance", "reebok", "uniqlo",
+  // gaming & hardware
+  "playstation", "samsung", "nvidia", "fitbit", "razer",
+  // software & tools (recognizable ones kept; niche libs trimmed)
+  "figma", "dropbox", "zoom", "firefox", "android", "wordpress", "gitlab",
+  "docker", "jira", "trello", "asana", "hubspot", "mailchimp", "dribbble",
+  "python", "react", "vuedotjs", "ubuntu", "strava",
 ];
 
 // index every icon by slug

@@ -29,8 +29,9 @@ const EXCLUDE = new Set([
   //           line once a cleaner source is in svg-sources/.
 ]);
 
-// colors left literal in the artwork (structural, not part of the guess)
-const IGNORE = new Set(["#FFFFFF", "#FFF", "#FEFEFE"]);
+// colors left literal in the artwork (structural, not part of the guess) —
+// white and black are the wordmark/outline/background of logos like Pepsi
+const IGNORE = new Set(["#FFFFFF", "#FFF", "#FEFEFE", "#000000"]);
 
 // pretty names for slugs that don't title-case cleanly
 const NAMES = {
@@ -38,6 +39,7 @@ const NAMES = {
   mastercard: "Mastercard",
   slack: "Slack",
   pepsi: "Pepsi",
+  paypal: "PayPal",
 };
 
 const titleize = (s) =>

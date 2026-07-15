@@ -1,5 +1,5 @@
 {
-  "name": "logo-guesser",
+  "name": "true-hue",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -13,6 +13,7 @@
     "gen": "npm run gen:logos && npm run gen:multi"
   },
   "dependencies": {
+    "mixpanel-browser": "^2.81.0",
     "motion": "^11.11.17",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

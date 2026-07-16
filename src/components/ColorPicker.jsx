@@ -1,6 +1,6 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import { motion } from "motion/react";
-import { hsvToHex } from "../color.js";
+import { hsvToHex, hexToHsv } from "../color.js";
 
 // A tactile HSV picker: drag on the saturation/value field, drag the hue rail.
 // State (h, s, v) is owned by the parent so the whole app can react live.
@@ -8,6 +8,9 @@ export default function ColorPicker({ hsv, onChange, disabled }) {
   const [h, s, v] = hsv;
   const fieldRef = useRef(null);
   const hueRef = useRef(null);
+  // hex field: free-typed draft while focused, live picker value otherwise
+  const [draft, setDraft] = useState(null);
+  const cancelEdit = useRef(false);
 
   const hueColor = hsvToHex(h, 1, 1);
   const current = hsvToHex(h, s, v);
@@ -84,7 +87,38 @@ export default function ColorPicker({ hsv, onChange, disabled }) {
 
       <div className="readout">
         <span className="swatch-chip" style={{ background: current }} />
-        <span className="hex-text">{current}</span>
+        <input
+          className="hex-text hex-input"
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          maxLength={7}
+          disabled={disabled}
+          aria-label="Hex color"
+          value={draft ?? current}
+          onFocus={(e) => {
+            setDraft(current);
+            e.target.select();
+          }}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              cancelEdit.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={(e) => {
+            // read the text from the event, not state — blur can fire
+            // before the last setDraft render lands
+            const hex = cancelEdit.current ? null : normalizeHex(e.target.value);
+            cancelEdit.current = false;
+            setDraft(null); // invalid or cancelled input just reverts
+            if (hex && hex !== current) onChange(hexToHsv(hex));
+          }}
+        />
       </div>
     </div>
   );
@@ -92,4 +126,11 @@ export default function ColorPicker({ hsv, onChange, disabled }) {
 
 function clamp(n) {
   return Math.min(1, Math.max(0, n));
+}
+
+// "#ABC", "abc", " #aabbcc " → "#AABBCC"; anything else → null
+function normalizeHex(text) {
+  let t = text.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(t)) t = [...t].map((c) => c + c).join("");
+  return /^[0-9a-f]{6}$/i.test(t) ? "#" + t.toUpperCase() : null;
 }

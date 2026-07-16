@@ -39,7 +39,9 @@ const templateMark = (template) =>
     const ns = React.useId().replace(/[:]/g, "");
     html = html
       .replace(/id="([^"]+)"/g, (_, g) => `id="${ns}-${g}"`)
-      .replace(/url\(#([^"')]+)\)/g, (_, g) => `url(#${ns}-${g})`);
+      .replace(/url\(#([^"')]+)\)/g, (_, g) => `url(#${ns}-${g})`)
+      // <use href/xlink:href> counts too (Amazon's second "a" is a <use>)
+      .replace(/(xlink:)?href="#([^"]+)"/g, (_, x, g) => `${x || ""}href="#${ns}-${g}"`);
     return (
       <div
         style={{ width: "100%", height: "100%" }}
@@ -52,10 +54,14 @@ const templateMark = (template) =>
 // Design/history facts kept conservative and sourcable. No speculative claims.
 const STORIES = {
   spotify: {
-    designer: "Spotify / RaGE Squad",
+    designer: "Christian Wilsson; 2015 refresh with Collins",
     year: "Launched 2008, refreshed 2015",
     history:
-      "Spotify was founded in Sweden in 2006 and launched in 2008. Its mark is three curved bars forming a sound wave inside a circle; a 2015 refresh simplified the icon and shifted the green to a brighter shade.",
+      "Spotify was founded in Sweden in 2006 and launched in 2008. Christian Wilsson of the founding design team drew the original mark — three curved bars forming a sound wave inside a circle. A 2015 refresh, unveiled with New York agency Collins, simplified the icon and shifted the green to a brighter shade.",
+    source: {
+      label: "Logo Designer",
+      url: "https://www.logo-designer.co/spotify-unveils-new-branding-by-collins-new-york/",
+    },
   },
   netflix: {
     designer: "Netflix",

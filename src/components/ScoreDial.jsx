@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion, useMotionValue, animate } from "motion/react";
 
 // Circular dial that sweeps + counts up to `score` (0..100).
-export default function ScoreDial({ score, color }) {
+export default function ScoreDial({ score, color, unit = "pts" }) {
   const R = 54;
   const CIRC = 2 * Math.PI * R;
   const pct = Math.max(0, Math.min(100, score)) / 100;
@@ -47,7 +47,7 @@ export default function ScoreDial({ score, color }) {
       </svg>
       <div className="dial-label">
         <span className="dial-number">{display}</span>
-        <span className="dial-unit">pts</span>
+        {unit && <span className="dial-unit">{unit}</span>}
       </div>
     </div>
   );

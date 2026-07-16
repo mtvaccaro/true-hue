@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 import { LOGOS } from "./logos.jsx";
 import { CATEGORIES } from "./logo-categories.js";
+import wordmarkUrl from "./assets/truehue.svg";
 
 export default function TestLab({ onPlay }) {
   const [q, setQ] = useState("");
@@ -46,8 +47,7 @@ export default function TestLab({ onPlay }) {
     <div className="lab">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-dot" />
-          True&nbsp;Hue
+          <img className="brand-logo" src={wordmarkUrl} alt="True Hue" />
           <span className="daily-no">Test Lab</span>
         </div>
         <div className="meta">
@@ -117,14 +117,14 @@ export default function TestLab({ onPlay }) {
           disabled={selected.length === 0}
           onClick={() => onPlay(selected)}
         >
-          Play selected ({selected.length})
+          Play Selected ({selected.length})
         </button>
         <button
           className="btn ghost"
           disabled={shown.length === 0}
           onClick={() => onPlay(shown)}
         >
-          Play all shown ({shown.length})
+          Play All Shown ({shown.length})
         </button>
         <button
           className="btn ghost"

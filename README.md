@@ -28,8 +28,10 @@ npm run build && npm run preview
 
 `src/color.js` converts colors to CIELAB and computes ΔE2000 between your guess
 and the answer. That distance maps to 0–100 points via exponential decay
-(`100 * exp(-ΔE / 18)`) so near-perfect guesses stay high and bad ones fall off
-fast. A consecutive-round streak (≥80 base) adds a multiplier up to 2.5×.
+(`100 * exp(-ΔE / 12)`) so near-perfect guesses stay high and bad ones fall off
+fast. Each consecutive round scoring 80+ adds +0.5× to a streak multiplier
+(cap 3×) that applies to the *next* round's points. A perfect daily — five
+100s with the streak never broken — totals exactly **1000**.
 
 ΔE reference: <1 imperceptible, 2–10 noticeable at a glance, >50 clearly wrong.
 

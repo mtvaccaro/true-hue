@@ -60,11 +60,10 @@ body {
   align-items: center;
   gap: 8px;
 }
-.brand-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: conic-gradient(#1db954, #fffc00, #9146ff, #e50914, #1db954);
+.brand-logo {
+  height: 22px;
+  width: auto;
+  display: block;
 }
 .meta {
   display: flex;
@@ -288,6 +287,25 @@ body {
   font-weight: 600;
   font-size: 15px;
 }
+.hex-input {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  box-sizing: content-box; /* width = text space; padding/border add on */
+  width: 8.5ch;
+  color: var(--text);
+  font-family: inherit;
+  text-align: center;
+}
+.hex-input:hover:not(:disabled) {
+  border-color: var(--line);
+}
+.hex-input:focus {
+  outline: none;
+  border-color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+}
 
 /* ---------- buttons ---------- */
 .btn {
@@ -439,8 +457,38 @@ body {
   background: rgba(255, 180, 84, 0.15);
   color: #ffb454;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 10px;
   font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.mult-badge b {
+  color: #ffd9a0;
+}
+.streak-status {
+  align-self: center;
+  text-align: center;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.streak-status b {
+  color: var(--text);
+}
+.streak-status.activated {
+  background: rgba(255, 180, 84, 0.12);
+  color: #e8c690;
+}
+.streak-status.activated b {
+  color: #ffb454;
+}
+.streak-status.lost {
+  background: rgba(245, 133, 133, 0.1);
+  color: #d9a3a3;
+}
+.streak-status.lost b {
+  color: #f58585;
 }
 .story-toggle {
   align-self: center;
@@ -565,7 +613,18 @@ body {
   gap: 14px;
   align-items: center;
 }
-.deck-mark {
+/* fanned yours/real pair on each recap page — mini version of the reveal fan */
+.deck-stack {
+  position: relative;
+  width: 170px;
+  height: 100px;
+  margin-bottom: 16px; /* room for the labels hanging below the plates */
+  flex-shrink: 0;
+}
+.deck-plate {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 80px;
   height: 80px;
   border-radius: 20px;
@@ -574,7 +633,44 @@ body {
   place-items: center;
   background: #ffffff;
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.deck-yours {
+  transform: translateX(-34px) rotate(-7deg);
+}
+.deck-real {
+  transform: translateX(34px) rotate(7deg);
+  z-index: 2;
+}
+.deck-plate-label {
+  position: absolute;
+  bottom: -22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  background: #1d2434;
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 50;
+  pointer-events: none;
 }
 .deck-nav {
   display: flex;

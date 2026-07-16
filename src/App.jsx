@@ -6,6 +6,7 @@ import { LOGOS } from "./logos.jsx";
 import { getDailySet, dailyNumber, dateKey } from "./daily.js";
 import { hsvToHex, deltaE, scoreFromDeltaE, verdict } from "./color.js";
 import { getDayResult, getDayStreak, saveDayResult } from "./storage.js";
+import wordmarkUrl from "./assets/truehue.svg";
 
 const STAGE_BG = "#0f1117"; // used to "cut" holes out of filled regions
 const GREY = "#8b8f9a";        // an unset region, on the white plate
@@ -13,8 +14,12 @@ const GREY_ACTIVE = "#4b5563"; // the region you're currently setting (darker)
 const DEFAULT_HSV = [210, 0.5, 0.85];
 const CARD_SPRING = { type: "spring", stiffness: 260, damping: 24 };
 
-// streak multiplier: each consecutive round scoring >=80 adds 0.25x (cap 2.5x)
-const mult = (streak) => Math.min(2.5, 1 + 0.25 * streak);
+// streak multiplier: each consecutive round scoring >=80 adds 0.5x (cap 3x).
+// The bonus is earned on a good round and applied to the NEXT round's points.
+// Tuned so a perfect daily (five 100s, streak never broken) is exactly 1000:
+// 100 × (1 + 1.5 + 2 + 2.5 + 3).
+const STREAK_MIN = 80;
+const mult = (streak) => Math.min(3, 1 + 0.5 * streak);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 // Rebuild the in-memory results array from a saved day. Returns null if any
@@ -105,10 +110,13 @@ export default function App({ pool = null, onExit = null }) {
     const avgDE = mean(perSlot.map((s) => s.dE));
     const m = mult(streak);
     const points = Math.round(base * m);
+    // the multiplier the NEXT round will get — stored so the reveal can
+    // narrate "activated / extended / lost" without knowing streak state
+    const nextM = mult(base >= STREAK_MIN ? streak + 1 : 0);
     // pick the verdict line ONCE here so it doesn't re-roll on every re-render
     const verdictText = verdict(avgDE);
-    setResults((r) => [...r, { logo, perSlot, base, avgDE, m, points, verdictText }]);
-    setStreak((s) => (base >= 80 ? s + 1 : 0));
+    setResults((r) => [...r, { logo, perSlot, base, avgDE, m, nextM, points, verdictText }]);
+    setStreak((s) => (base >= STREAK_MIN ? s + 1 : 0));
     setTimeout(() => setPhase("reveal"), 720);
   }
 
@@ -143,8 +151,7 @@ export default function App({ pool = null, onExit = null }) {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-dot" />
-          True&nbsp;Hue
+          <img className="brand-logo" src={wordmarkUrl} alt="True Hue" />
           <span className="daily-no">{practice ? "Test Lab" : `No. ${puzzleNo}`}</span>
         </div>
         {phase !== "summary" && (
@@ -166,7 +173,7 @@ export default function App({ pool = null, onExit = null }) {
                 {round + 1} / {daily.length}
               </span>
             )}
-            {streak > 0 && <span className="streak">🔥 {streak}×</span>}
+            {streak > 0 && <span className="streak">🔥 ×{mult(streak).toFixed(2)}</span>}
             <span className="total">{total} pts</span>
           </div>
         )}
@@ -224,8 +231,8 @@ export default function App({ pool = null, onExit = null }) {
                   <motion.button
                     className="btn primary"
                     style={{
-                      background: allSet ? guessColors[activeSlot] : undefined,
-                      color: allSet ? readableOn(guessColors[activeSlot]) : undefined,
+                      background: allSet ? btnBg(guessColors) : undefined,
+                      color: allSet ? readableOnAll(guessColors) : undefined,
                     }}
                     onClick={lockIn}
                     disabled={locked || !allSet}
@@ -233,11 +240,9 @@ export default function App({ pool = null, onExit = null }) {
                   >
                     {!allSet
                       ? multi
-                        ? `Pick all ${logo.colors.length} colors · ${setCount}/${logo.colors.length}`
-                        : "Pick a color to lock in"
-                      : multi
-                      ? "Lock in all colors"
-                      : "Lock it in"}
+                        ? `Pick All ${logo.colors.length} Colors · ${setCount}/${logo.colors.length}`
+                        : "Pick a Color First"
+                      : "Submit Guess"}
                   </motion.button>
                 </>
               )}
@@ -354,7 +359,7 @@ function LogoStage({ logo, guessColors, locked, phase }) {
 // ---------- reveal ----------
 
 function Reveal({ result, onNext, isLast, showStory, setShowStory }) {
-  const { logo, perSlot, m, points } = result;
+  const { logo, perSlot, base, m, points } = result;
   return (
     <motion.div
       className="reveal"
@@ -363,7 +368,11 @@ function Reveal({ result, onNext, isLast, showStory, setShowStory }) {
       transition={{ duration: 0.4 }}
     >
       <div className="reveal-top">
-        <ScoreDial score={points} color={logo.colors[0]} />
+        {/* the dial always shows the guess score before any streak bonus —
+            streak math never inflates it, so the big number is comparable
+            across rounds. No unit while a bonus is in play: the real payout
+            is the badge under the compare stack. */}
+        <ScoreDial score={base} color={logo.colors[0]} unit={m > 1 ? "" : "pts"} />
         <div className="compare">
           {perSlot.map((s, i) => (
             <div className="compare-row" key={i}>
@@ -373,14 +382,20 @@ function Reveal({ result, onNext, isLast, showStory, setShowStory }) {
               <span className="row-de">ΔE {s.dE.toFixed(1)}</span>
             </div>
           ))}
-          {m > 1 && <span className="mult-badge">streak ×{m.toFixed(2)}</span>}
+          {m > 1 && (
+            <span className="mult-badge">
+              ×{m.toFixed(2)} streak → <b>{points} pts</b>
+            </span>
+          )}
         </div>
       </div>
+
+      <StreakStatus result={result} isLast={isLast} />
 
       {logo.story && (
         <>
           <button className="btn ghost story-toggle" onClick={() => setShowStory((v) => !v)}>
-            {showStory ? "Hide the story" : "The story ↓"}
+            {showStory ? "Hide" : "About the Logo ↓"}
           </button>
 
           <AnimatePresence>
@@ -401,13 +416,68 @@ function Reveal({ result, onNext, isLast, showStory, setShowStory }) {
 
       <motion.button
         className="btn primary"
-        style={{ background: logo.colors[0], color: readableOn(logo.colors[0]) }}
+        style={{ background: btnBg(logo.colors), color: readableOnAll(logo.colors) }}
         onClick={onNext}
         whileTap={{ scale: 0.96 }}
       >
-        {isLast ? "See results" : "Next logo →"}
+        {isLast ? "See Results" : "Next Logo →"}
       </motion.button>
     </motion.div>
+  );
+}
+
+// Narrates the streak state change this round caused, so the player always
+// knows whether a bonus is active, what it does, and when it's gone.
+function StreakStatus({ result, isLast }) {
+  const { base, m, nextM } = result;
+  const kept = base >= STREAK_MIN;
+
+  // no streak in play and none earned — stay quiet
+  if (m === 1 && !kept) return null;
+  // last round: no next round to promise a bonus for, and streaks don't
+  // carry over to the next day, so "lost" is meaningless too
+  if (isLast) return null;
+
+  let cls, text;
+  if (kept && m === 1) {
+    cls = "activated";
+    text = (
+      <>
+        🔥 <b>Streak bonus activated!</b> Your next round is worth{" "}
+        <b>×{nextM.toFixed(2)}</b> — keep scoring {STREAK_MIN}+ to build it
+      </>
+    );
+  } else if (kept) {
+    cls = "activated";
+    text =
+      nextM === m ? (
+        <>
+          🔥 <b>Streak maxed</b> — ×{m.toFixed(2)} again next round
+        </>
+      ) : (
+        <>
+          🔥 <b>Streak extended!</b> Next round is worth <b>×{nextM.toFixed(2)}</b>
+        </>
+      );
+  } else {
+    cls = "lost";
+    text = (
+      <>
+        💔 <b>Streak lost</b> — this guess scored <b>{base}</b>, and it takes{" "}
+        {STREAK_MIN}+ to keep a streak alive
+      </>
+    );
+  }
+
+  return (
+    <motion.p
+      className={`streak-status ${cls}`}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.5, duration: 0.35 }}
+    >
+      {text}
+    </motion.p>
   );
 }
 
@@ -451,15 +521,23 @@ function StoryBody({ logo }) {
 
 function Summary({ results, total, puzzleNo, practice, dayStreak, onRestart, onExit }) {
   const [page, setPage] = useState(0);
+  const [copied, setCopied] = useState(false);
   const grid = results.map((r) => bucketEmoji(r.base)).join("");
   const best = Math.max(...results.map((r) => r.base));
 
   function share() {
-    const text = `True Hue No. ${puzzleNo} — ${total} pts\n${grid}`;
-    navigator.clipboard?.writeText(text);
+    // practice pools are any size, so "/1000" only holds for the daily five
+    const text = practice
+      ? `True Hue practice — ${total} pts\n${grid}`
+      : `True Hue No. ${puzzleNo} — ${total}/1000\n${grid}`;
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    });
   }
 
-  const logo = results[page].logo;
+  const result = results[page];
+  const logo = result.logo;
 
   return (
     <motion.div
@@ -470,9 +548,9 @@ function Summary({ results, total, puzzleNo, practice, dayStreak, onRestart, onE
     >
       <div className="final">
         <div className="final-total">{total}</div>
-        <div className="final-label">points · No. {puzzleNo}</div>
+        <div className="final-label">{practice ? "points" : "of 1000"}</div>
         <div className="final-grid">{grid}</div>
-        <div className="final-sub">Best round: {best}/100</div>
+        <div className="final-sub">Best guess: {best}/100</div>
         {!practice && dayStreak > 1 && (
           <div className="final-sub day-streak">🔥 {dayStreak}-day streak</div>
         )}
@@ -480,26 +558,40 @@ function Summary({ results, total, puzzleNo, practice, dayStreak, onRestart, onE
 
       <div className="share-row">
         <button className="btn primary wide" onClick={share}>
-          Copy result
+          Share My Results
         </button>
         {onRestart && (
           <button className="btn ghost" onClick={onRestart}>
-            Play again
+            Play Again
           </button>
         )}
         {onExit && (
           <button className="btn ghost" onClick={onExit}>
-            Back to lab
+            Back to Lab
           </button>
         )}
       </div>
+
+      <AnimatePresence>
+        {copied && (
+          <motion.div
+            className="toast"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            ✓ Copied to your clipboard
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {!practice && (
         <div className="come-back">New puzzle at midnight — come back tomorrow.</div>
       )}
 
       <div className="deck">
-        <div className="deck-head">The stories behind today's five</div>
+        <div className="deck-head">Today's Recap</div>
         <AnimatePresence mode="wait">
           <motion.div
             key={logo.id}
@@ -509,8 +601,15 @@ function Summary({ results, total, puzzleNo, practice, dayStreak, onRestart, onE
             exit={{ opacity: 0, x: -24 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="deck-mark">
-              <logo.Mark colors={logo.colors} cut={STAGE_BG} />
+            <div className="deck-stack">
+              <div className="deck-plate deck-yours">
+                <logo.Mark colors={result.perSlot.map((s) => s.guess)} cut={STAGE_BG} />
+                <span className="deck-plate-label">Yours</span>
+              </div>
+              <div className="deck-plate deck-real">
+                <logo.Mark colors={logo.colors} cut={STAGE_BG} />
+                <span className="deck-plate-label">Real</span>
+              </div>
             </div>
             <StoryBody logo={logo} />
           </motion.div>
@@ -564,11 +663,21 @@ function revealTint(result) {
   return result.base >= 70 ? "#7CE7A6" : result.base >= 40 ? "#F5C451" : "#F58585";
 }
 
-function readableOn(hex) {
+function luminance(hex) {
   const cc = hex.replace("#", "");
   const r = parseInt(cc.slice(0, 2), 16);
   const g = parseInt(cc.slice(2, 4), 16);
   const b = parseInt(cc.slice(4, 6), 16);
-  const L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return L > 0.6 ? "#101216" : "#ffffff";
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+// Button tinting for a logo's palette: one color paints, several fan out as a
+// left→right gradient (never blend them — that just makes mud). Text contrast
+// is judged against the average luminance across the palette.
+function btnBg(cols) {
+  return cols.length > 1 ? `linear-gradient(90deg, ${cols.join(", ")})` : cols[0];
+}
+function readableOnAll(cols) {
+  const avg = cols.reduce((a, c) => a + luminance(c), 0) / cols.length;
+  return avg > 0.6 ? "#101216" : "#ffffff";
 }

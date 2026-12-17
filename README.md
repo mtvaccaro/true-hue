@@ -1,13 +1,33 @@
-# True Hue — Logo Color Guesser
+# True Hue
 
-A daily puzzle game that tests your knowledge of iconic logos. Players see a brand's logo in greyscale
-and pick its exact color from an HSV picker. Your score is based on how close
-your guess is — measured with **CIEDE2000 (Delta E 2000)**, the perceptual color
-difference model, not naive RGB distance.
+A daily color game for designers. You see a famous logo in greyscale and pick its exact brand color. The closer your guess, the higher your score, measured the way the eye sees color difference (CIEDE2000), not by raw RGB distance.
 
-This is the core-loop prototype: greyscale mark → pick a color → satisfying
-flood-fill on lock → ΔE reveal with an animated score dial → the story behind
-the logo → repeat for 5 logos → share card + a deck of one-pagers.
+![True Hue landing screen](docs/landing.jpg)
+
+<p align="center">
+  <img src="docs/guess.jpg" width="300" alt="Guessing Chevrolet's color with the HSV picker">
+  &nbsp;&nbsp;
+  <img src="docs/reveal.jpg" width="300" alt="Reveal: your color next to the real one, with the score dial">
+</p>
+
+## How a round plays
+
+1. A logo appears in greyscale with the question "What's Chevrolet's exact color?"
+2. You drag through a saturation/brightness field and a hue rail. The hex updates as you move.
+3. On submit, your color and the real one sit side by side, a dial counts up your score, and a line of copy reacts to how close you were.
+4. Five logos make a day, and the last one is always a multi-color logo that needs two or three picks. Everyone gets the same five, you can share your result, and a day streak builds as you come back.
+
+## Design decisions
+
+- **Score on perception, not math.** Two colors can be far apart in RGB and look nearly identical, or the reverse. Scoring with ΔE2000 means the points match what a designer's eye says. Points fall off exponentially (`100 · e^(−ΔE/12)`), so near-misses still feel rewarding and wild guesses drop fast.
+- **A streak multiplier for consistency.** Each round scoring 80+ adds 0.5× to the next round (capped at 3×). A perfect day totals exactly 1,000.
+- **The same puzzle for everyone, with no server.** The day's five logos come from a seeded shuffle of the date (FNV-1a hash into a mulberry32 PRNG), so every player gets the same set without a backend.
+- **Real brand colors from an open source.** The logo pool (100+ brands) is generated from [Simple Icons](https://simpleicons.org), which ships each mark with its official hex. Marks that are only black or white are skipped because they're no fun to guess. A second script pulls the palette out of full-color SVGs for the multi-color logos that end each day.
+- **Progress that survives a refresh.** Results are stored per day in localStorage, so a finished puzzle is never offered again and history is ready for a stats screen.
+
+## Stack
+
+React 18, Vite, no backend. Color math (HSV ↔ RGB ↔ LAB, ΔE2000) is hand-written in `src/color.js`.
 
 ## Run it
 
@@ -16,44 +36,23 @@ npm install
 npm run dev
 ```
 
-Then open the printed local URL.
+## Project map
 
-Build for production:
+| Path | What it does |
+|---|---|
+| `src/color.js` | Color conversions, CIEDE2000, scoring |
+| `src/daily.js` | Deterministic daily set and puzzle number |
+| `src/storage.js` | Per-day results and streak in localStorage |
+| `src/components/ColorPicker.jsx` | Saturation/value field and hue rail, touch and mouse |
+| `src/components/ScoreDial.jsx` | Animated count-up score dial |
+| `src/App.jsx` | Game state machine, reveal, summary and share |
+| `scripts/generate-logos.mjs` | Builds the logo pool from Simple Icons |
+| `scripts/generate-multicolor.mjs` | Extracts palettes from full-color SVGs |
 
-```bash
-npm run build && npm run preview
-```
+## Next
 
-## How scoring works
+More multi-color logos, a typography mode, a stats screen, and sound on lock and reveal.
 
-`src/color.js` converts colors to CIELAB and computes ΔE2000 between your guess
-and the answer. That distance maps to 0–100 points via exponential decay
-(`100 * exp(-ΔE / 12)`) so near-perfect guesses stay high and bad ones fall off
-fast. Each consecutive round scoring 80+ adds +0.5× to a streak multiplier
-(cap 3×) that applies to the *next* round's points. A perfect daily — five
-100s with the streak never broken — totals exactly **1000**.
+---
 
-ΔE reference: <1 imperceptible, 2–10 noticeable at a glance, >50 clearly wrong.
-
-## Structure
-
-- `src/color.js` — HSV/RGB/HEX/LAB conversions, CIEDE2000, scoring
-- `src/logos.js` — the puzzle set: brand, hex, an SVG mark, and a story one-pager
-- `src/components/ColorPicker.jsx` — draggable saturation/value field + hue rail
-- `src/components/ScoreDial.jsx` — animated count-up score dial
-- `src/App.jsx` — game state machine, flood-fill, reveal, summary
-
-## Swapping in real logos
-
-The marks in `logos.js` are simplified hand-drawn SVGs so the prototype is
-self-contained. Each `Mark` is just a component taking a `color` prop — drop in
-official brand SVGs (single-color, using the `cut` prop for holes) and the game
-logic is unchanged.
-
-## Ideas parked for next
-
-- Multi-color logos (2–3 hex picks) as the difficulty ramp
-- Real daily seed so everyone gets the same 5
-- Typography sibling mode
-- The full end-of-run one-pager deck (data model is already in place)
-- Sound design on lock / reveal
+Designed and built by [Matt Vaccaro](https://github.com/mtvaccaro). Logos are trademarks of their owners, shown for a guessing game.
